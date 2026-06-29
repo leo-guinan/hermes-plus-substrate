@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from .config import HermesPlusConfig
+from .discovery import discover
+from .ingest import ingest_sessions
+from .universe import build_universe
+from .processes import init_planet_process
+from .sensors import check_processes
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="hermes-plus", description="Hermes+ Trust Substrate OS tools")
+    parser.add_argument("--config", help="Path to hermes-plus.toml")
+    parser.add_argument("--root", help="Substrate output root override")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("doctor")
+    sub.add_parser("discover")
+
+    ingest = sub.add_parser("ingest")
+    ingest.add_argument("--days", type=int)
+    ingest.add_argument("--out", help="Output substrate root")
+
+    build = sub.add_parser("build-universe")
+    build.add_argument("--root", help="Substrate root")
+
+    proc = sub.add_parser("init-planet-process")
+    proc.add_argument("--root", required=True)
+    proc.add_argument("--sun", required=True)
+    proc.add_argument("--planet", required=True)
+    proc.add_argument("--process", required=True)
+    proc.add_argument("--cadence", required=True)
+    proc.add_argument("--output", required=True)
+    proc.add_argument("--freshness-sla-seconds", type=int, default=90000)
+
+    check = sub.add_parser("check")
+    check.add_argument("--root", help="Substrate root")
+
+    args = parser.parse_args(argv)
+    root_override = getattr(args, "out", None) or getattr(args, "root", None) or args.root
+    cfg = HermesPlusConfig.load(args.config, substrate_root=root_override)
+
+    if args.cmd == "doctor":
+        info = discover(cfg)
+        info["status"] = "pass" if info["session_files"] >= 0 else "fail"
+        print(json.dumps(info, indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "discover":
+        print(json.dumps(discover(cfg), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "ingest":
+        print(json.dumps(ingest_sessions(cfg, days=args.days), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "build-universe":
+        print(json.dumps(build_universe(cfg.substrate.root), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "init-planet-process":
+        print(json.dumps(init_planet_process(
+            cfg.substrate.root,
+            sun_id=args.sun,
+            planet_id=args.planet,
+            process_id=args.process,
+            cadence=args.cadence,
+            output=args.output,
+            freshness_sla_seconds=args.freshness_sla_seconds,
+        ), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "check":
+        print(json.dumps(check_processes(cfg.substrate.root), indent=2, sort_keys=True))
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

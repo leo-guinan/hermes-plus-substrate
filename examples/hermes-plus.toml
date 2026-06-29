@@ -1,0 +1,9 @@
+[hermes]
+home = "~/.hermes"
+sessions = "~/.hermes/sessions"
+state_db = "~/.hermes/state.db"
+cron_jobs = "~/.hermes/cron/jobs.json"
+
+[substrate]
+root = "./.substrate"
+redact_text = false
