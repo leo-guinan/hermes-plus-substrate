@@ -11,6 +11,7 @@ from .universe import build_universe
 from .processes import init_planet_process
 from .sensors import check_processes
 from .cron_audit import audit_cron
+from .cron_decay_view import build_cron_decay_view
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,6 +45,11 @@ def main(argv: list[str] | None = None) -> int:
     audit = sub.add_parser("audit-cron")
     audit.add_argument("--lookback-days", type=int, default=7)
     audit.add_argument("--out", help="Receipt output path")
+
+    decay = sub.add_parser("cron-decay-view")
+    decay.add_argument("--lookback-days", type=int, default=7)
+    decay.add_argument("--audit", help="Existing cron audit JSON to render instead of re-auditing")
+    decay.add_argument("--out-dir", help="Directory for cron decay JSON + HTML view")
 
     args = parser.parse_args(argv)
     root_override = getattr(args, "root", None)
@@ -82,6 +88,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "audit-cron":
         out_path = Path(args.out).expanduser().resolve() if args.out else None
         print(json.dumps(audit_cron(cfg, lookback_days=args.lookback_days, out=out_path), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "cron-decay-view":
+        audit_path = Path(args.audit).expanduser().resolve() if args.audit else None
+        out_dir = Path(args.out_dir).expanduser().resolve() if args.out_dir else None
+        print(json.dumps(build_cron_decay_view(cfg, lookback_days=args.lookback_days, audit_path=audit_path, out_dir=out_dir), indent=2, sort_keys=True))
         return 0
     return 2
 
