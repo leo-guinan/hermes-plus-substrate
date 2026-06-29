@@ -10,6 +10,7 @@ from .ingest import ingest_sessions
 from .universe import build_universe
 from .processes import init_planet_process
 from .sensors import check_processes
+from .cron_audit import audit_cron
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -40,8 +41,14 @@ def main(argv: list[str] | None = None) -> int:
     check = sub.add_parser("check")
     check.add_argument("--root", help="Substrate root")
 
+    audit = sub.add_parser("audit-cron")
+    audit.add_argument("--lookback-days", type=int, default=7)
+    audit.add_argument("--out", help="Receipt output path")
+
     args = parser.parse_args(argv)
-    root_override = getattr(args, "out", None) or getattr(args, "root", None) or args.root
+    root_override = getattr(args, "root", None)
+    if args.cmd == "ingest":
+        root_override = getattr(args, "out", None) or root_override
     cfg = HermesPlusConfig.load(args.config, substrate_root=root_override)
 
     if args.cmd == "doctor":
@@ -71,6 +78,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "check":
         print(json.dumps(check_processes(cfg.substrate.root), indent=2, sort_keys=True))
+        return 0
+    if args.cmd == "audit-cron":
+        out_path = Path(args.out).expanduser().resolve() if args.out else None
+        print(json.dumps(audit_cron(cfg, lookback_days=args.lookback_days, out=out_path), indent=2, sort_keys=True))
         return 0
     return 2
 
